@@ -46,7 +46,15 @@ const RootLayout = () => {
             <GestureHandlerRootView style={{ flex: 1 }}>
                 <BottomSheetModalProvider>
                     <Stack>
-                        <Stack.Screen name="index" options={{headerShown: false}} />
+                        <Stack.Screen 
+                            name="index" 
+                            options={{
+                                headerTitle: "Accueil",                            
+                                headerTitleAlign: "center",
+                                headerTransparent: true,
+                                headerTitleStyle: {color: "#EEEEF0", fontFamily: "Poppins-Medium", fontSize: 20},
+                            }} 
+                        />
                         <Stack.Screen name="form" options={{headerShown: false}} />
                         <Stack.Screen name="camera" options={{headerShown: false}} />
                     </Stack>
