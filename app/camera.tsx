@@ -1,15 +1,19 @@
 import { FlashAutoIcon } from '@/components/flashAutoIcon';
 import { FlashOffIcon } from '@/components/flashOffIcon';
 import { FlashOnIcon } from '@/components/flashOnIcon';
-import { uploadHandler } from '@/utils/uploaderHandler';
 import { CameraView, FlashMode } from 'expo-camera';
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useRef, useState } from 'react';
-import { ActivityIndicator, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Text, TouchableOpacity, View } from 'react-native';
+
+type CapturedImage = { uri: string; width: number; height: number };
 
 const Camera = () => {
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [flashMode, setFlashMode] = useState<FlashMode>("auto");
-    const cameraRef = useRef<CameraView>(null);
+    const [original, setOriginal] = useState<CapturedImage | null>(null);
+    const [processed, setProcessed] = useState<CapturedImage | null>(null);
+    const cameraRef = useRef<CameraView>(null);    
 
     const toggleFlashMode = () => {
         setFlashMode((current) => {
@@ -19,18 +23,49 @@ const Camera = () => {
         });
     };
 
+    // const takePhoto = async () => {
+    //     if (!cameraRef.current) return;
+
+    //     setIsLoading(true);
+
+    //     try {
+    //         const photo = await cameraRef.current.takePictureAsync({
+    //             quality: 0.8,                
+    //         });
+             
+    //         const context = ImageManipulator.manipulate(photo?.uri);
+    //         context.resize({width: 600})
+    //         const image = await context.renderAsync();   
+    //         console.log(`Après resize : ${image.width}x${image.height}`);         
+    //         // await uploadHandler(photo.uri);
+    //         // console.log("Photo capturée :", photo?.uri);
+    //     } catch (error) {
+    //         console.error("Erreur lors de la capture :", error);
+    //     } finally {
+    //         setIsLoading(false);
+    //     }
+    // };
+
     const takePhoto = async () => {
         if (!cameraRef.current) return;
 
         setIsLoading(true);
 
         try {
-            const photo = await cameraRef.current.takePictureAsync({
-                quality: 0.5,                
+            const photo = await cameraRef.current.takePictureAsync({ quality: 1 });
+            setOriginal({ uri: photo.uri, width: photo.width, height: photo.height });
+
+            const context = ImageManipulator.manipulate(photo.uri);
+            context.resize({ width: 1080 });
+
+            const image = await context.renderAsync();
+            const result = await image.saveAsync({
+                compress: 0.7,
+                format: SaveFormat.JPEG,
             });
-             
-            await uploadHandler(photo.uri);
-            console.log("Photo capturée :", photo?.uri);
+            setProcessed({ uri: result.uri, width: result.width, height: result.height });
+
+            // await uploadHandler(result.uri);
         } catch (error) {
             console.error("Erreur lors de la capture :", error);
         } finally {
@@ -40,13 +75,37 @@ const Camera = () => {
 
     return (
         <View style={{ flex: 1 }} className="justify-center">
-            <CameraView
-                ref={cameraRef}
-                style={{ flex: 1 }}
-                facing="back"
-                flash={flashMode}
-            />
+           { 
+                original && processed ?
+                    <View className="flex-1 items-center justify-center p-2">
+                        <View className="flex-1 items-center">
+                            <Image
+                                source={{ uri: original.uri }}
+                                className="w-[200px] h-[300px] bg-neutral-800 object-cover"
+                            />
+                            <Text className="mt-1 text-xs text-black">
+                                Original : {original.width}×{original.height}
+                            </Text>
+                        </View>
 
+                        <View className="flex-1 items-center">
+                            <Image
+                                source={{ uri: processed.uri }}
+                                className="w-[200px] h-[300px] bg-neutral-800 object-cover"
+                            />
+                            <Text className="mt-1 text-xs text-black">
+                                Traitée : {processed.width}×{processed.height}
+                            </Text>
+                        </View>
+                    </View>
+                :
+                    <CameraView
+                        ref={cameraRef}
+                        style={{ flex: 1 }}
+                        facing="back"
+                        flash={flashMode}
+                    />
+            }
             <View className="absolute bottom-16 w-full flex-row items-center justify-center">
                 <TouchableOpacity
                     onPress={toggleFlashMode}

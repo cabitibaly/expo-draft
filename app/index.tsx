@@ -104,6 +104,12 @@ const Index = () => {
                             <Text className="text-gris-12 text-xl font-medium">Download</Text>
                     }
                 </TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push("/scan")}  activeOpacity={0.8} className="p-3 w-full rounded-full bg-turquoise-8 items-center justify-center">
+                    <Text className="text-gris-12 text-xl font-medium">PDF417</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push("/password")}  activeOpacity={0.8} className="p-3 w-full rounded-full bg-turquoise-8 items-center justify-center">
+                    <Text className="text-gris-12 text-xl font-medium">Password</Text>
+                </TouchableOpacity>
                 <CustomBottomSheet 
                     ref={bottomSheetRef}
                     onClose={() => console.log('Fermé')}

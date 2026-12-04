@@ -57,6 +57,8 @@ const RootLayout = () => {
                         />
                         <Stack.Screen name="form" options={{headerShown: false}} />
                         <Stack.Screen name="camera" options={{headerShown: false}} />
+                        <Stack.Screen name="scan" options={{headerShown: false}} />
+                        <Stack.Screen name="password" options={{headerShown: false}} />
                     </Stack>
                 </BottomSheetModalProvider>                
             </GestureHandlerRootView>
