@@ -1,11 +1,14 @@
 import toastConfig from "@/configs/toastConfig";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { SplashScreen, Stack } from "expo-router";
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Toast from 'react-native-toast-message';
 import "../global.css";
+
+const client = new QueryClient()
 
 SplashScreen.preventAutoHideAsync();
 
@@ -43,25 +46,27 @@ const RootLayout = () => {
 
     return (
         <>
-            <GestureHandlerRootView style={{ flex: 1 }}>
-                <BottomSheetModalProvider>
-                    <Stack>
-                        <Stack.Screen 
-                            name="index" 
-                            options={{
-                                headerTitle: "Accueil",                            
-                                headerTitleAlign: "center",
-                                headerTransparent: true,
-                                headerTitleStyle: {color: "#EEEEF0", fontFamily: "Poppins-Medium", fontSize: 20},
-                            }} 
-                        />
-                        <Stack.Screen name="form" options={{headerShown: false}} />
-                        <Stack.Screen name="camera" options={{headerShown: false}} />
-                        <Stack.Screen name="scan" options={{headerShown: false}} />
-                        <Stack.Screen name="password" options={{headerShown: false}} />
-                    </Stack>
-                </BottomSheetModalProvider>                
-            </GestureHandlerRootView>
+            <QueryClientProvider client={client}>
+                <GestureHandlerRootView style={{ flex: 1 }}>
+                    <BottomSheetModalProvider>
+                        <Stack>
+                            <Stack.Screen 
+                                name="index" 
+                                options={{
+                                    headerTitle: "Accueil",                            
+                                    headerTitleAlign: "center",
+                                    headerTransparent: true,
+                                    headerTitleStyle: {color: "#EEEEF0", fontFamily: "Poppins-Medium", fontSize: 20},
+                                }} 
+                            />
+                            <Stack.Screen name="form" options={{headerShown: false}} />
+                            <Stack.Screen name="camera" options={{headerShown: false}} />
+                            <Stack.Screen name="scan" options={{headerShown: false}} />
+                            <Stack.Screen name="password" options={{headerShown: false}} />
+                        </Stack>
+                    </BottomSheetModalProvider>                
+                </GestureHandlerRootView>
+            </QueryClientProvider>
             <Toast 
                 config={toastConfig}
                 visibilityTime={3000}
