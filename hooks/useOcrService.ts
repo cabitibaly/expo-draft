@@ -5,7 +5,7 @@ import { AxiosError } from "axios"
 import Toast from "react-native-toast-message"
 
 export const useOcrService = () => {
-    const {mutate, isPending, data} = useMutation({
+    const {mutate, data, isPending, isError, isSuccess, reset} = useMutation({
         mutationFn: ocrRequest,
         onSuccess: async (res) => {            
             Toast.show({
@@ -31,6 +31,9 @@ export const useOcrService = () => {
     return {
         ocrService: mutate,
         isPending,
+        isError,
+        isSuccess,
+        reset,
         data
     }
 }

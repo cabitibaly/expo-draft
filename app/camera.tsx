@@ -1,24 +1,14 @@
 import { FlashAutoIcon } from '@/components/flashAutoIcon';
 import { FlashOffIcon } from '@/components/flashOffIcon';
 import { FlashOnIcon } from '@/components/flashOnIcon';
+import { ScanningScreen } from '@/components/scan-line/scanningScreen';
 import { useOcrService } from '@/hooks/useOcrService';
+import { CapturedImage, Size } from '@/interfaces/frame';
+import { getFrame, MARGIN, MAX_WIDTH, RATIO } from '@/utils/frame';
 import { CameraView, FlashMode } from 'expo-camera';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Image, Text, TouchableOpacity, View } from 'react-native';
-
-type CapturedImage = { uri: string; width: number; height: number };
-type Size = { width: number; height: number };
-
-const MARGIN = 16;
-const RATIO = 3.7; // largeur / hauteur du cadre
-const MAX_WIDTH = 800;
-
-const getFrame = (screen: Size) => {
-    const width = screen.width - MARGIN * 2;
-    const height = width / RATIO;
-    return { x: MARGIN, y: (screen.height - height) / 2, width, height };
-};
 
 // Traduit le cadre de l'écran en pixels de la photo (aperçu en mode "cover")
 const getCrop = (photo: Size, preview: Size) => {
@@ -36,13 +26,14 @@ const getCrop = (photo: Size, preview: Size) => {
 };
 
 const Camera = () => {
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState<boolean>(false);
     const [flashMode, setFlashMode] = useState<FlashMode>('auto');
     const [preview, setPreview] = useState<Size>({ width: 0, height: 0 });
     const [original, setOriginal] = useState<CapturedImage | null>(null);
     const [processed, setProcessed] = useState<CapturedImage | null>(null);
+    const [scanHeight, setScanHeight] = useState<number>(0);
     const cameraRef = useRef<CameraView>(null);
-    const { ocrService, isPending } = useOcrService();
+    const { ocrService, isPending, isSuccess, isError, reset } = useOcrService();    
 
     const toggleFlashMode = () => {
         setFlashMode((current) => {
@@ -54,10 +45,10 @@ const Camera = () => {
 
     const takePhoto = async () => {
         if (!cameraRef.current || !preview.width || isLoading) return;
-        setIsLoading(true);
-
+        setIsLoading(true);                
         try {
             const photo = await cameraRef.current.takePictureAsync({ quality: 1 });
+            setOriginal({ uri: photo.uri, width: photo.width, height: photo.height });
             const crop = getCrop(photo, preview);
 
             const context = ImageManipulator.manipulate(photo.uri);
@@ -67,10 +58,11 @@ const Camera = () => {
             const image = await context.renderAsync();
             const result = await image.saveAsync({ compress: 0.9, format: SaveFormat.JPEG });
 
-            setOriginal({ uri: photo.uri, width: photo.width, height: photo.height });
-            setProcessed({ uri: result.uri, width: result.width, height: result.height });
-            // await uploadHandler(result.uri);
-            ocrService(result.uri)            
+            setProcessed({ uri: result.uri, width: result.width, height: result.height });  
+            const debut = performance.now();          
+            ocrService(result.uri)          
+            const duree = performance.now() - debut;
+            console.log(`ocrservice : ${duree.toFixed(0)} ms`);  
         } catch (error) {
             console.error('Erreur lors de la capture :', error);
         } finally {
@@ -79,80 +71,97 @@ const Camera = () => {
     };
 
     const retake = () => {
+        reset();
         setOriginal(null);
         setProcessed(null);
     };
 
-    if (original && processed) {
-        return (
-            <View className="flex-1 items-center justify-center p-2">
-                <Image source={{ uri: original.uri }} resizeMode="contain" className="w-[200px] h-[300px]" />
-                <Text className="mt-1 text-xs text-black">
-                    Original : {original.width}×{original.height}
-                </Text>
+    if (original) {
+        if (isError) {
+            return (
+                <View className="flex-1 items-center justify-center p-4">
+                    <Text className="text-black">La lecture a échoué.</Text>
+                    <TouchableOpacity onPress={retake} className="mt-8 rounded-full bg-black px-6 py-3">
+                        <Text className="text-white">Reprendre</Text>
+                    </TouchableOpacity>
+                </View>
+            );
+        }
+        
+        if (processed && isSuccess) {
+            return (
+                <View className="flex-1 items-center justify-center p-4">
+                    <Image source={{ uri: original.uri }} resizeMode="contain" className="w-[200px] h-[300px]" />
+                    <Text className="mt-1 text-xs text-black">
+                        Original : {original.width}×{original.height}
+                    </Text>
+                    <Image
+                        source={{ uri: processed.uri }}
+                        resizeMode="contain"
+                        style={{ width: '100%', aspectRatio: RATIO, marginTop: 40}}
+                    />                                            
+                    <Text className="mt-1 text-xs text-black">
+                        Traitée : {processed.width}×{processed.height}
+                    </Text>
 
-                <Image
-                    source={{ uri: processed.uri }}
-                    resizeMode="contain"
-                    style={{ width: '100%', aspectRatio: RATIO, marginTop: 24 }}
-                />
-                <Text className="mt-1 text-xs text-black">
-                    Traitée : {processed.width}×{processed.height}
-                </Text>
+                    <TouchableOpacity onPress={retake} className="mt-8 rounded-full bg-black px-6 py-3">
+                        <Text className="text-white">Reprendre</Text>
+                    </TouchableOpacity>
+                </View>
+            )
+        };
 
-                <TouchableOpacity onPress={retake} className="mt-8 rounded-full bg-black px-6 py-3">
-                    <Text className="text-white">Reprendre</Text>
-                </TouchableOpacity>
-            </View>
-        );
+        return <ScanningScreen uri={original.uri} preview={preview} />;
     }
 
     const frame = getFrame(preview);
 
     return (
         <View style={{ flex: 1 }}>
-            <View style={{ flex: 1 }} onLayout={(e) => setPreview(e.nativeEvent.layout)}>
-                <CameraView 
-                    ref={cameraRef} 
-                    style={{ flex: 1 }} 
-                    facing="back" 
-                    flash={flashMode} 
-                    
-                />
+                <View style={{ flex: 1 }} onLayout={(e) => setPreview(e.nativeEvent.layout)}>
+                    <CameraView 
+                        ref={cameraRef} 
+                        style={{ flex: 1 }} 
+                        facing="back" 
+                        flash={flashMode} 
+                        
+                    />
 
-                <View pointerEvents="none" className="absolute inset-0">
-                    <View className="flex-1 bg-black/50" />
-                    <View className="flex-row" style={{ height: preview.width ? frame.height : 0 }}>
-                        <View className="bg-black/50" style={{ width: MARGIN }} />
-                        <View className="flex-1" />
-                        <View className="bg-black/50" style={{ width: MARGIN }} />
+                    <View pointerEvents="none" className="absolute inset-0">
+                        <View className="flex-1 bg-black/50" />
+                        <View className="flex-row" style={{ height: preview.width ? frame.height : 0 }}>
+                            <View className="bg-black/50" style={{ width: MARGIN }} />
+                            <View className="flex-1" />
+                            <View className="bg-black/50" style={{ width: MARGIN }} />
+                        </View>
+                        <View className="flex-1 bg-black/50" />
                     </View>
-                    <View className="flex-1 bg-black/50" />
                 </View>
-            </View>
 
-            <View className="absolute bottom-16 w-full flex-row items-center justify-center">
-                <TouchableOpacity onPress={toggleFlashMode} activeOpacity={0.9} className="absolute left-4">
-                    {flashMode === 'auto' && <FlashAutoIcon color="#EEEEF0" size={32} />}
-                    {flashMode === 'on' && <FlashOnIcon color="#EEEEF0" size={32} />}
-                    {flashMode === 'off' && <FlashOffIcon color="#EEEEF0" size={32} />}
-                </TouchableOpacity>
+                <View className="absolute bottom-16 w-full flex-row items-center justify-center">
+                    <TouchableOpacity onPress={toggleFlashMode} activeOpacity={0.9} className="absolute left-4">
+                        {flashMode === 'auto' && <FlashAutoIcon color="#EEEEF0" size={32} />}
+                        {flashMode === 'on' && <FlashOnIcon color="#EEEEF0" size={32} />}
+                        {flashMode === 'off' && <FlashOffIcon color="#EEEEF0" size={32} />}
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    onPress={takePhoto}
-                    disabled={isLoading}
-                    className="size-20 rounded-full border-2 border-gris-12 p-1"
-                    activeOpacity={0.8}
-                >
-                    <View className="flex-1 rounded-full bg-gris-12" />
-                </TouchableOpacity>
-            </View>
-
-            {(isLoading && isPending) && (
-                <View className="bg-gris-1/70 absolute top-0 w-full h-full items-center justify-center">
-                    <ActivityIndicator size="large" color="#EEEEF0" />
+                    <TouchableOpacity
+                        onPress={async () => await takePhoto()}
+                        disabled={isLoading}
+                        className="size-20 rounded-full border-2 border-gris-12 p-1"
+                        activeOpacity={0.8}
+                    >
+                        <View className="flex-1 rounded-full bg-gris-12" />
+                    </TouchableOpacity>
                 </View>
-            )}
+                
+                {
+                    isLoading && (
+                        <View className="bg-gris-1/70 absolute top-0 w-full h-full items-center justify-center">
+                            <ActivityIndicator size="large" color="#EEEEF0" />
+                        </View>
+                    )
+                }
         </View>
     );
 };
